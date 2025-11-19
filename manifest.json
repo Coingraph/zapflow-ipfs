@@ -1,0 +1,12 @@
+{
+  "name": "ZapFlow IPFS",
+  "short_name": "ZapFlow",
+  "description": "Permanent file upload with Storacha",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0e17",
+  "theme_color": "#00ff88",
+  "icons": [
+    { "src": "https://storacha.network/favicon.ico", "sizes": "192x192", "type": "image/png" }
+  ]
+}

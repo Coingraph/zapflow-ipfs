@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZapFlow IPFS</title>
+  <meta name="description" content="Upload files permanently using Storacha + IPFS">
+  <meta name="theme-color" content="#00ff88">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="https://storacha.network/favicon.ico">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    body{margin:0;background:#0a0e17;color:#e0e0e0;font-family:system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px}
+    .container{max-width:540px;width:100%;background:#11141a;border-radius:24px;padding:40px 30px;box-shadow:0 20px 60px rgba(0,0,0,0.8);border:1px solid #1a1f2e}
+    h1{font-size:3.2em;margin:0 0 10px;text-align:center;background:linear-gradient(90deg,#00ff88,#00c18a);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .connect{display:flex;gap:16px;justify-content:center;margin:20px 0;flex-wrap:wrap}
+    button{padding:14px 32px;border:none;border-radius:50px;font-weight:600;cursor:pointer;transition:0.3s;font-size:16px}
+    #walletBtn{background:#f6851b;color:white}
+    #googleBtn{background:#4285f4;color:white}
+    input{margin:25px 0;padding:18px;border:2px solid #333;border-radius:50px;width:100%;background:#0d1117;color:white;font-size:17px}
+    #uploadBtn{background:#00ff88;color:black;width:100%;padding:20px;font-size:19px;border-radius:50px;margin-top:10px}
+    #result,#history{margin-top:30px;padding:28px;background:#0d1117;border-radius:18px;border:1px solid #333}
+    .success,.error{padding:20px;border-radius:14px;margin:12px 0;text-align:center}
+    .success{background:#0a3300;color:#00ff88;border:1px solid #00ff88}
+    .error{background:#330000;color:#ff6b6b;border:1px solid #ff6b6b}
+    code{background:#000;padding:6px 12px;border-radius:8px}
+    .partners{margin-top:40px;display:flex;gap:30px;justify-content:center;flex-wrap:wrap;opacity:0.8}
+    .partners img{height:42px;filter:brightness(0) invert(1)}
+    #status{margin:15px 0;text-align:center;font-weight:600;font-size:15px}
+    .install{display:none;margin-top:20px;background:#00c18a;color:black;padding:16px;border-radius:50px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>ZapFlow IPFS</h1>
+    <div class="connect">
+      <button id="walletBtn">MetaMask</button>
+      <button id="googleBtn">Google</button>
+    </div>
+    <div id="status"></div>
+
+    <input type="file" id="file">
+    <button id="uploadBtn">Upload File</button>
+
+    <div id="result"></div>
+    <div id="history"></div>
+
+    <div class="partners">
+      <a href="https://filecoin.io" target="_blank"><img src="https://filecoin.io/images/filecoin-symbol-color.svg" alt="Filecoin"></a>
+      <a href="https://ipfs.tech" target="_blank"><img src="https://ipfs.tech/images/ipfs-logo.svg" alt="IPFS"></a>
+      <a href="https://arweave.org" target="_blank"><img src="https://arweave.org/logo.png" alt="Arweave"></a>
+      <a href="https://fluent.finance" target="_blank"><img src="https://fluent.finance/logo.svg" alt="FLT"></a>
+    </div>
+
+    <button class="install" id="installBtn">Install App</button>
+
+    <p style="margin-top:40px;font-size:0.8em;text-align:center;opacity:0.6">
+      Storacha Developer Program • walletverse.eth@gmail.com
+    </p>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/web3@4.3.0/dist/web3.min.js"></script>
+  <script type="module">
+    import { StorachaClient } from 'https://cdn.jsdelivr.net/npm/@storacha/client@1/+esm'
+
+    const firebaseConfig = { apiKey: "AIzaSyD9z2k1Qb8v3x7vY8m9n0p1q2r3s4t5u6v", authDomain: "zapflow-ipfs.firebaseapp.com", projectId: "zapflow-ipfs" };
+    firebase.initializeApp(firebaseConfig);
+
+    const input = document.getElementById('file')
+    const uploadBtn = document.getElementById('uploadBtn')
+    const result = document.getElementById('result')
+    const history = document.getElementById('history')
+    const walletBtn = document.getElementById('walletBtn')
+    const googleBtn = document.getElementById('googleBtn')
+    const status = document.getElementById('status')
+    const installBtn = document.getElementById('installBtn')
+
+    let uploads = JSON.parse(localStorage.getItem('zapflow-uploads') || '[]')
+    render()
+
+    // MetaMask
+    walletBtn.onclick = async () => {
+      if (!window.ethereum) return alert('Install MetaMask!')
+      try {
+        const accounts = await ethereum.request({ method: 'eth_requestAccounts' })
+        const addr = accounts[0].slice(0,6)+'...'+accounts[0].slice(-4)
+        status.innerHTML = `Wallet: ${addr}`
+        walletBtn.textContent = 'Connected'
+        walletBtn.disabled = true
+      } catch(e) { alert('Rejected') }
+    }
+
+    // Google Sign-In
+    googleBtn.onclick = () => {
+      const provider = new firebase.auth.GoogleAuthProvider()
+      firebase.auth().signInWithPopup(provider)
+        .then(res => {
+          status.innerHTML += `<br>Google: ${res.user.displayName}`
+          googleBtn.textContent = 'Signed In'
+          googleBtn.disabled = true
+        })
+        .catch(err => alert(err.message))
+    }
+
+    // Upload with Storacha
+    uploadBtn.onclick = async () => {
+      if (!input.files[0]) return alert('Choose a file')
+      uploadBtn.disabled = true
+      uploadBtn.textContent = 'Uploading...'
+
+      try {
+        const client = await StorachaClient.create()
+        const cid = await client.uploadFile(input.files[0])
+        const url = `https://storacha.link/ipfs/${cid}`
+
+        result.innerHTML = `<div class="success">
+          Success!<br>CID: <code>${cid}</code><br>
+          Link: <a href="${url}" target="_blank">${url}</a><br>
+          <button onclick="navigator.clipboard.writeText('${url}').then(()=>alert('Copied!'))">Copy</button>
+        </div>`
+
+        uploads.unshift({name:input.files[0].name, cid, url, date:new Date().toLocaleString()})
+        localStorage.setItem('zapflow-uploads', JSON.stringify(uploads))
+        render()
+      } catch(e) {
+        result.innerHTML = `<div class="error">Error: ${e.message}</div>`
+      }
+      uploadBtn.disabled = false
+      uploadBtn.textContent = 'Upload File'
+    }
+
+    function render() {
+      if (uploads.length===0) return
+      history.innerHTML = '<h3>Previous Uploads</h3><ul>' +
+        uploads.map(u=>`<li><strong>${u.name}</strong><br><a href="${u.url}" target="_blank">${u.url}</a></li>`).join('') +
+        '</ul>'
+    }
+
+    // PWA Install
+    let deferredPrompt
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault()
+      deferredPrompt = e
+      installBtn.style.display = 'block'
+    })
+
+    installBtn.onclick = async () => {
+      if (!deferredPrompt) return
+      deferredPrompt.prompt()
+      const { outcome } = await deferredPrompt.userChoice
+      if (outcome === 'accepted') installBtn.style.display = 'none'
+      deferredPrompt = null
+    }
+  </script>
+</body>
+</html>
